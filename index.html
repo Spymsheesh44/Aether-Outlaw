@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Aether Outlaw: GitHub Edition</title>
+    <style>
+        :root { --brass: #b58331; --iron: #2f3640; --paper: #f1e5c8; --sky: #4a69bd; }
+        body { background: #1a120b; color: var(--iron); font-family: 'Courier New', monospace; margin: 0; overflow: hidden; display: flex; flex-direction: column; align-items: center; }
+        #auth-overlay { position: absolute; width: 100%; height: 100%; background: #1a120b; display: flex; align-items: center; justify-content: center; z-index: 100; }
+        .auth-card { background: var(--paper); padding: 40px; border: 8px double var(--brass); text-align: center; }
+        .hud { background: var(--iron); color: var(--brass); padding: 10px; width: 100%; display: none; justify-content: space-around; border-bottom: 4px solid var(--brass); font-weight: bold; }
+        canvas { background: var(--sky); border: 10px solid var(--iron); display: none; }
+        #marketUI { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); background: var(--paper); border: 5px solid var(--brass); padding: 20px; display: none; z-index: 20; text-align: center; width: 400px; }
+        .btn { background: var(--brass); color: white; padding: 10px; border: 3px outset var(--brass); cursor: pointer; font-weight: bold; margin: 5px; }
+    </style>
+</head>
+<body onclick="window.focus()">
+
+    <div id="auth-overlay">
+        <div class="auth-card">
+            <h1>AETHER NAVIGATOR</h1>
+            <input type="text" id="usernameInput" placeholder="PILOT NAME..."><br><br>
+            <button class="btn" onclick="startGame('TRADER')">TRADER</button>
+            <button class="btn" style="background:#c0392b" onclick="startGame('PIRATE')">PIRATE</button>
+        </div>
+    </div>
+
+    <div class="hud" id="gameHUD">
+        <span>GOLD: <span id="goldDisp"></span></span>
+        <span>SEC: <span id="secDisp"></span></span>
+        <span>CARGO: <span id="invDisp"></span>/5</span>
+    </div>
+
+    <canvas id="gameCanvas" width="900" height="500"></canvas>
+
+    <div id="marketUI">
+        <h2 id="portName">PORT</h2>
+        <div id="tradeOptions"></div>
+        <button class="btn" onclick="closeMarket()">LEAVE</button>
+    </div>
+
+<script>
+    // --- PASTE YOUR GOOGLE EXEC URL BELOW ---
+    const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbyhilS9k8QadM44smQhshT3e45ycd9VaeDTBfo9pGodGXGCD4sOlTrydOxbSDnquOJLBA/exec"; 
+
+    const canvas = document.getElementById("gameCanvas");
+    const ctx = canvas.getContext("2d");
+    let state = "login";
+    let stats = { name: "", gold: 200, iron: 0, silk: 0, crystals: 0, lightning: 0, sector: 1, faction: "" };
+    let player = { x: 450, y: 250, vx: 0, vy: 0 };
+    let otherPlayers = [];
+    let keys = {};
+
+    window.addEventListener("keydown", e => { keys[e.code] = true; });
+    window.addEventListener("keyup", e => { keys[e.code] = false; });
+
+    let islands = [
+        { name: "PIRATE COVE", sector: -4, x: 450, y: 250, color: "#2d3436", produces: "none", price: 0 },
+        { name: "CRYSTAL CRAGS", sector: -3, x: 200, y: 150, color: "#a29bfe", produces: "crystals", price: 25 },
+        { name: "TESLA SPIRE", sector: -2, x: 450, y: 200, color: "#ffeaa7", produces: "lightning", price: 50 },
+        { name: "SILK WEAVER", sector: -1, x: 600, y: 350, color: "#fd79a8", produces: "silk", price: 30 },
+        { name: "CLOUD FORGE", sector: 0, x: 450, y: 150, color: "#636e72", produces: "iron", price: 15 },
+        { name: "NEON HUB", sector: 1, x: 450, y: 300, color: "#00f2fe", produces: "none", price: 0 }
+    ];
+
+    function startGame(f) {
+        stats.name = document.getElementById("usernameInput").value.toUpperCase() || "PILOT";
+        stats.faction = f;
+        stats.sector = (f === 'PIRATE') ? -4 : 1;
+        document.getElementById("auth-overlay").style.display = "none";
+        document.getElementById("gameHUD").style.display = "flex";
+        canvas.style.display = "block";
+        state = "flying";
+        setInterval(sync, 4000); 
+        loop();
+    }
+
+    async function sync() {
+        if (!SCRIPT_URL.includes("macros")) return;
+        // Sending data via URL parameters to avoid CORS issues
+        let url = `${SCRIPT_URL}?name=${stats.name}&x=${Math.floor(player.x)}&y=${Math.floor(player.y)}&sector=${stats.sector}`;
+        try {
+            const res = await fetch(url);
+            otherPlayers = await res.json();
+        } catch(e) { console.log("Syncing..."); }
+    }
+
+    function loop() {
+        if (state === "flying") {
+            if(keys["ArrowUp"] || keys["KeyW"]) player.vy -= 0.35;
+            if(keys["ArrowDown"] || keys["KeyS"]) player.vy += 0.35;
+            if(keys["ArrowLeft"] || keys["KeyA"]) player.vx -= 0.35;
+            if(keys["ArrowRight"] || keys["KeyD"]) player.vx += 0.35;
+
+            player.vx *= 0.96; player.vy *= 0.96;
+            player.x += player.vx; player.y += player.vy;
+
+            if (player.x > 900) { stats.sector++; player.x = 50; }
+            if (player.x < 0) { stats.sector--; player.x = 850; }
+
+            islands.forEach(p => {
+                if(p.sector === stats.sector && Math.hypot(player.x - p.x, player.y - p.y) < 55) openMarket(p);
+            });
+            updateHUD();
+        }
+        draw();
+        requestAnimationFrame(loop);
+    }
+
+    function openMarket(p) {
+        state = "market"; 
+        document.getElementById("marketUI").style.display = "block";
+        document.getElementById("portName").innerText = p.name;
+        refreshMarket(p);
+    }
+
+    function refreshMarket(p) {
+        let trade = document.getElementById("tradeOptions");
+        trade.innerHTML = "";
+        let total = stats.iron + stats.silk + stats.crystals + stats.lightning;
+        ["iron", "silk", "crystals", "lightning"].forEach(res => {
+            let buyP = (p.produces === res) ? p.price : "---";
+            trade.innerHTML += `<div>${res.toUpperCase()} 
+                ${(buyP !== "---" && total < 5) ? `<button class="btn" onclick="buy('${res}', ${buyP})">BUY $${buyP}</button>` : ''}
+                <button class="btn" style="background:#27ae60" onclick="sell('${res}')">SELL $40</button>
+            </div>`;
+        });
+    }
+
+    function buy(r, p) { if(stats.gold >= p) { stats.gold -= p; stats[r]++; updateHUD(); refreshMarket(islands.find(i => i.name === portName.innerText)); } }
+    function sell(r) { if(stats[r] > 0) { stats.gold += 40; stats[r]--; updateHUD(); refreshMarket(islands.find(i => i.name === portName.innerText)); } }
+    function closeMarket() { state = "flying"; document.getElementById("marketUI").style.display = "none"; player.y += 80; window.focus(); }
+    function updateHUD() {
+        document.getElementById("goldDisp").innerText = "$" + stats.gold;
+        document.getElementById("secDisp").innerText = stats.sector;
+        document.getElementById("invDisp").innerText = (stats.iron + stats.silk + stats.crystals + stats.lightning);
+    }
+
+    function draw() {
+        ctx.clearRect(0, 0, 900, 500);
+        islands.forEach(p => {
+            if(p.sector === stats.sector) {
+                ctx.fillStyle = p.color; ctx.beginPath(); ctx.arc(p.x, p.y, 40, 0, Math.PI*2); ctx.fill();
+                ctx.fillStyle = "white"; ctx.fillText(p.name, p.x-30, p.y+60);
+            }
+        });
+
+        otherPlayers.forEach(p => {
+            if (p.name !== stats.name && parseInt(p.sector) === stats.sector) {
+                ctx.globalAlpha = 0.4; ctx.fillStyle = "white"; ctx.beginPath(); ctx.arc(p.x, p.y, 15, 0, Math.PI*2); ctx.fill();
+                ctx.fillText(p.name, p.x-15, p.y-25); ctx.globalAlpha = 1.0;
+            }
+        });
+
+        // --- THE CORRECT MUSHROOM SHIP ---
+        let x = player.x; let y = player.y;
+        let capCol = (stats.faction === "PIRATE") ? "#c0392b" : "#2980b9";
+        
+        // Stem (White)
+        ctx.fillStyle = "#f5f6fa";
+        ctx.beginPath(); ctx.ellipse(x, y + 12, 12, 18, 0, 0, Math.PI * 2); ctx.fill();
+        
+        // Cap (Red/Blue)
+        ctx.fillStyle = capCol;
+        ctx.beginPath(); ctx.ellipse(x, y - 8, 45, 28, 0, 0, Math.PI * 2); ctx.fill();
+        
+        // White Polka Dots
+        ctx.fillStyle = "white";
+        let dots = [[-18,-18,7], [15,-22,9], [22,-5,6], [-24,-2,8], [1,-10,10]];
+        dots.forEach(d => { ctx.beginPath(); ctx.arc(x+d[0], y+d[1], d[2], 0, Math.PI*2); ctx.fill(); });
+
+        // Propeller
+        let prop = (Date.now() % 200 < 100) ? 4 : 22;
+        ctx.strokeStyle = "#b58331"; ctx.lineWidth = 4;
+        ctx.beginPath(); ctx.moveTo(x-46, y-8-prop); ctx.lineTo(x-46, y-8+prop); ctx.stroke();
+    }
+</script>
+</body>
+</html>
