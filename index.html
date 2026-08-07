@@ -4,7 +4,7 @@
     <title>Air Trader: Skyward Horizon</title>
     <style>
         :root { --brass: #b58331; --copper: #d35400; --iron: #2f3640; --paper: #f1e5c8; --sky: #4a69bd; --lava: #ff4500; }
-        body { background: #1a120b; color: var(--iron); font-family: 'Courier New', monospace; display: flex; flex-direction: column; align-items: center; margin: 0; overflow: hidden; touch-action: none; }
+        body { background: #1a120b; color: var(--iron); font-family: 'Courier New', monospace; display: flex; flex-direction: column; align-items: center; margin: 0; overflow: hidden; touch-action: none; height: 100vh; }
         #auth-overlay, #death-overlay { position: absolute; width: 100%; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; z-index: 100; }
         #auth-overlay { background: radial-gradient(circle, #3d2b1f, #1a120b); }
         #death-overlay { background: rgba(139, 0, 0, 0.85); display: none; color: white; }
@@ -13,7 +13,10 @@
         .fuel-bar { width: 60px; height: 10px; border: 1px solid var(--brass); background: #000; display: inline-block; vertical-align: middle; }
         #fuelFill { background: #f1c40f; height: 100%; width: 100%; }
         canvas { background: var(--sky); border: 5px solid var(--iron); display: none; max-width: 95vw; max-height: 70vh; }
+        
+        /* THE TYPO IS GONE HERE: */
         #marketUI { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); background: var(--paper); padding: 20px; border: 5px solid var(--brass); text-align: center; display: none; z-index: 20; width: 85%; max-width: 500px; overflow-y: auto; max-height: 85vh; }
+        
         .btn { background: var(--brass); color: white; padding: 10px; border: 3px outset var(--brass); cursor: pointer; margin: 3px; font-weight: bold; text-transform: uppercase; font-size: 10px; min-width: 80px; }
         .trade-row { display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid rgba(0,0,0,0.1); padding: 8px 0; }
         .profit-tag { font-size: 10px; font-weight: bold; padding: 2px 4px; border-radius: 3px; margin-left: 5px; }
