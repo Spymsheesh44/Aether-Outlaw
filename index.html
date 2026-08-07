@@ -75,19 +75,20 @@
     // MULTIPLAYER SETUP
     // ==========================================
     const SUPABASE_URL = 'https://zhibttnavdhwbqkudiqb.supabase.co';
-    // Notice the lowercase "e" at the very beginning here:
     const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InpoaWJ0dG5hdmRod2Jxa3VkaXFiIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODYxMDkwNDksImV4cCI6MjEwMTY4NTA0OX0.VPJ30R75tJ9AHW3Uil2NQ0sv2ZPZSpqV2IhRDBVUhHg';
     
     let supabase, room;
     let networkPlayers = {}; 
 
-    // Use a try/catch so a bad key doesn't break the buttons!
     try {
         if (SUPABASE_URL && SUPABASE_ANON_KEY) {
-            supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+            // We added auth options here to stop Tracking Prevention from crashing the game
+            supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+                auth: { persistSession: false } 
+            });
         }
     } catch (error) {
-        console.warn("Multiplayer disabled: Check your Supabase URL and Key.", error);
+        console.warn("Multiplayer disabled.", error);
         supabase = null;
     }
     // ==========================================
@@ -163,7 +164,6 @@
         state = "flying";
         initWeather();
 
-        // INIT MULTIPLAYER CONNECTION
         if (supabase) {
             room = supabase.channel('aether-lobby');
             room.on('broadcast', { event: 'player-move' }, ({ payload }) => {
@@ -198,7 +198,6 @@
         for(let i=0; i<50; i++) weatherParticles.push({ x: Math.random()*900, y: Math.random()*500, s: Math.random()*2+1 });
     }
 
-    // MULTIPLAYER BROADCAST LOOP
     setInterval(() => {
         if (state === "flying" && room) {
             room.send({
