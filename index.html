@@ -1,10 +1,10 @@
 <!DOCTYPE html>
 <html>
 <head>
-    <title>Air Trader: Skyward Horizon</title>
+    <title>Aether Outlaw: The Travelers Update</title>
     <style>
         :root { --brass: #b58331; --copper: #d35400; --iron: #2f3640; --paper: #f1e5c8; --sky: #4a69bd; --lava: #ff4500; }
-        body { background: #1a120b; color: var(--iron); font-family: 'Courier New', monospace; display: flex; flex-direction: column; align-items: center; margin: 0; overflow: hidden; touch-action: none; height: 100vh; }
+        body { background: #1a120b; color: var(--iron); font-family: 'Courier New', monospace; display: flex; flex-direction: column; align-items: center; margin: 0; overflow: hidden; touch-action: none; }
         #auth-overlay, #death-overlay { position: absolute; width: 100%; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; z-index: 100; }
         #auth-overlay { background: radial-gradient(circle, #3d2b1f, #1a120b); }
         #death-overlay { background: rgba(139, 0, 0, 0.85); display: none; color: white; }
@@ -13,10 +13,7 @@
         .fuel-bar { width: 60px; height: 10px; border: 1px solid var(--brass); background: #000; display: inline-block; vertical-align: middle; }
         #fuelFill { background: #f1c40f; height: 100%; width: 100%; }
         canvas { background: var(--sky); border: 5px solid var(--iron); display: none; max-width: 95vw; max-height: 70vh; }
-        
-        /* THE TYPO IS GONE HERE: */
         #marketUI { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); background: var(--paper); padding: 20px; border: 5px solid var(--brass); text-align: center; display: none; z-index: 20; width: 85%; max-width: 500px; overflow-y: auto; max-height: 85vh; }
-        
         .btn { background: var(--brass); color: white; padding: 10px; border: 3px outset var(--brass); cursor: pointer; margin: 3px; font-weight: bold; text-transform: uppercase; font-size: 10px; min-width: 80px; }
         .trade-row { display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid rgba(0,0,0,0.1); padding: 8px 0; }
         .profit-tag { font-size: 10px; font-weight: bold; padding: 2px 4px; border-radius: 3px; margin-left: 5px; }
@@ -28,7 +25,7 @@
 
     <div id="auth-overlay">
         <div class="auth-card">
-            <h1 style="line-height: 0.8;">AIR TRADER<br><span style="font-size: 14px; color: var(--copper);">MID-GAME FREIGHTERS UPDATE</span></h1>
+            <h1 style="line-height: 0.8;">AETHER NAVIGATOR<br><span style="font-size: 14px; color: var(--copper);">THE TRAVELERS UPDATE</span></h1>
             <input type="text" id="usernameInput" placeholder="ENTER PILOT NAME..."><br><br>
             <div style="display:flex; gap:10px; justify-content:center;">
                 <button class="btn" onclick="startGame('TRADER')">Traders</button>
@@ -77,8 +74,8 @@
     const ctx = canvas.getContext("2d");
     let state = "login";
     let stats = { 
-        name: "", gold: 600, iron: 0, silk: 0, crystals: 0, lightning: 0, 
-        sector: 0, fuel: 100, bounty: 0, faction: "",
+        name: "", gold: 500, iron: 0, silk: 0, crystals: 0, lightning: 0, 
+        sector: 1, fuel: 100, bounty: 0, faction: "",
         shipType: "MUSHROOM", cargoMax: 5, speedMod: 0.35, weight: 0.05
     };
     
@@ -88,13 +85,10 @@
     let touchControl = { active: false, dx: 0, dy: 0 };
     let weatherParticles = [];
     let npcs = []; 
-    let droppedCrates = [];
-    let parasitePlane = { active: false, angle: 0, dist: 60 };
 
     const SHIPS = {
         "MUSHROOM": { name: "Mushroom", cost: 0, cargo: 5, speed: 0.35, gravity: 0.05 },
-        "BIPLANE": { name: "Biplane", cost: 400, cargo: 3, speed: 0.6, gravity: 0.15 },
-        "SCREW_YOU_PIRATES": { name: "Screw You Pirates!", cost: 950, cargo: 18, speed: 0.32, gravity: 0.04 },
+        "BIPLANE": { name: "Biplane", cost: 400, cargo: 3, speed: 0.6, gravity: 0.15, stall: true },
         "CLIPPER": { name: "Clipper", cost: 1200, cargo: 15, speed: 0.25, gravity: 0.08 },
         "INTERCEPTOR": { name: "Interceptor", cost: 1500, cargo: 4, speed: 0.8, gravity: 0.04 },
         "ZEPPELIN": { name: "Zeppelin", cost: 2000, cargo: 30, speed: 0.115, gravity: 0.01 }
@@ -103,12 +97,33 @@
     window.addEventListener("keydown", e => { keys[e.code] = true; });
     window.addEventListener("keyup", e => { keys[e.code] = false; });
 
+    const joystick = document.getElementById("joystick");
+    const stick = document.getElementById("stick");
+    if ('ontouchstart' in window) joystick.style.display = "block";
+
+    joystick.addEventListener("touchmove", e => {
+        const rect = joystick.getBoundingClientRect();
+        const touch = e.touches[0];
+        let x = touch.clientX - rect.left - 50;
+        let y = touch.clientY - rect.top - 50;
+        const dist = Math.min(Math.hypot(x, y), 40);
+        const angle = Math.atan2(y, x);
+        touchControl.active = true;
+        touchControl.dx = Math.cos(angle) * (dist/40);
+        touchControl.dy = Math.sin(angle) * (dist/40);
+        stick.style.transform = `translate(${Math.cos(angle)*dist}px, ${Math.sin(angle)*dist}px)`;
+    });
+    joystick.addEventListener("touchend", () => {
+        touchControl.active = false; touchControl.dx = 0; touchControl.dy = 0;
+        stick.style.transform = `translate(0px, 0px)`;
+    });
+
     let islands = [
         { name: "PIRATE COVE", sector: -4, x: 450, y: 250, color: "#2d3436", produces: "none", shipyard: ["INTERCEPTOR"] },
         { name: "CRYSTAL CRAGS", sector: -3, x: 200, y: 150, color: "#a29bfe", produces: "crystals", price: 25 },
         { name: "TESLA SPIRE", sector: -2, x: 450, y: 200, color: "#ffeaa7", produces: "lightning", price: 50 },
         { name: "SILK WEAVER", sector: -1, x: 600, y: 350, color: "#fd79a8", produces: "silk", price: 30 },
-        { name: "SPAWN ISLAND", sector: 0, x: 450, y: 150, color: "#7f8c8d", produces: "none", shipyard: ["BIPLANE", "SCREW_YOU_PIRATES"] },
+        { name: "SPAWN ISLAND", sector: 0, x: 450, y: 150, color: "#7f8c8d", produces: "none", shipyard: ["BIPLANE"] },
         { name: "NEON HUB", sector: 1, x: 450, y: 300, color: "#00f2fe", produces: "none", shipyard: ["CLIPPER", "ZEPPELIN"] },
         { name: "CLOUD FORGE", sector: 2, x: 450, y: 150, color: "#636e72", produces: "iron", price: 15 },
         { name: "AETHER'S EDGE", sector: 10, x: 450, y: 250, color: "#f1c40f", produces: "none" }
@@ -140,27 +155,13 @@
         player.x = 450; player.y = 100; player.vx = 0; player.vy = 0;
         stats.fuel = 100;
         stats.bounty = (stats.faction === 'PIRATE') ? 100 : 0; 
-        npcs = []; droppedCrates = [];
+        npcs = []; 
         state = "flying";
     }
 
     function initWeather() {
         weatherParticles = [];
         for(let i=0; i<50; i++) weatherParticles.push({ x: Math.random()*900, y: Math.random()*500, s: Math.random()*2+1 });
-    }
-
-    function dropTrapdoorCargo() {
-        let resToDrop = null;
-        if (stats.iron > 0) resToDrop = 'iron';
-        else if (stats.silk > 0) resToDrop = 'silk';
-        else if (stats.crystals > 0) resToDrop = 'crystals';
-        else if (stats.lightning > 0) resToDrop = 'lightning';
-
-        if (resToDrop) {
-            stats[resToDrop]--;
-            droppedCrates.push({ x: player.x, y: player.y + 20, vy: 3 });
-            updateHUD();
-        }
     }
 
     function loop() {
@@ -172,78 +173,95 @@
                 if (stats.bounty < 0) stats.bounty = 0;
             }
 
-            if(keys["ArrowUp"] || keys["KeyW"]) player.vy -= stats.speedMod;
-            if(keys["ArrowDown"] || keys["KeyS"]) player.vy += stats.speedMod;
-            if(keys["ArrowLeft"] || keys["KeyA"]) { player.vx -= stats.speedMod; player.facing = -1; }
-            if(keys["ArrowRight"] || keys["KeyD"]) { player.vx += stats.speedMod; player.facing = 1; }
-
-            if (keys["KeyX"]) {
-                dropTrapdoorCargo();
-                keys["KeyX"] = false;
+            if(keys["ArrowUp"] || keys["KeyW"] || (touchControl.active && touchControl.dy < -0.2)) player.vy -= stats.speedMod;
+            if(keys["ArrowDown"] || keys["KeyS"] || (touchControl.active && touchControl.dy > 0.2)) player.vy += stats.speedMod;
+            if(keys["ArrowLeft"] || keys["KeyA"] || (touchControl.active && touchControl.dx < -0.2)) {
+                player.vx -= stats.speedMod;
+                player.facing = -1;
             }
-
-            if (keys["KeyZ"]) {
-                parasitePlane.active = !parasitePlane.active;
-                keys["KeyZ"] = false;
+            if(keys["ArrowRight"] || keys["KeyD"] || (touchControl.active && touchControl.dx > 0.2)) {
+                player.vx += stats.speedMod;
+                player.facing = 1; 
             }
 
             player.vx *= 0.96; player.vy *= 0.96;
             player.x += player.vx; player.y += player.vy;
             stats.fuel -= 0.01;
 
-            for (let c = droppedCrates.length - 1; c >= 0; c--) {
-                let crate = droppedCrates[c];
-                crate.y += crate.vy;
-                crate.vy += 0.2;
+            if (keys["KeyC"] && stats.shipType === "ZEPPELIN" && !player.boostActive) {
+                let dropped = false;
+                if (stats.iron > 0) { stats.iron--; dropped = true; }
+                else if (stats.silk > 0) { stats.silk--; dropped = true; }
+                else if (stats.crystals > 0) { stats.crystals--; dropped = true; }
+                else if (stats.lightning > 0) { stats.lightning--; dropped = true; }
 
-                npcs.forEach(n => {
-                    if (Math.hypot(crate.x - n.x, crate.y - n.y) < 30) {
-                        n.vx += (n.x < crate.x ? -6 : 6);
-                        n.vy += 4;
-                        droppedCrates.splice(c, 1);
-                    }
-                });
-
-                if (crate.y > 450) droppedCrates.splice(c, 1);
+                if (dropped) {
+                    player.boostActive = true;
+                    stats.speedMod += 0.5;
+                    setTimeout(function() {
+                        stats.speedMod -= 0.5;
+                        player.boostActive = false;
+                    }, 2000);
+                    updateHUD(); 
+                }
             }
 
             if (Math.random() < 0.015) { 
                 let isPolice = Math.random() > 0.7; 
                 let spawnLeft = Math.random() > 0.5;
                 npcs.push({
-                    x: spawnLeft ? -30 : 930, y: 100 + Math.random() * 300,
-                    vx: 0, vy: 0, dir: spawnLeft ? 1 : -1, 
-                    type: isPolice ? 'police' : 'merchant', sector: stats.sector
+                    x: spawnLeft ? -30 : 930, 
+                    y: 100 + Math.random() * 300,
+                    vx: 0, vy: 0,
+                    dir: spawnLeft ? 1 : -1, 
+                    type: isPolice ? 'police' : 'merchant',
+                    sector: stats.sector
                 });
             }
 
             for (let i = npcs.length - 1; i >= 0; i--) {
                 let n = npcs[i];
                 if (n.sector === stats.sector) {
+                    
                     if (n.type === 'merchant') {
                         n.x += n.dir * 1.5; 
                     } else if (n.type === 'police') {
                         if (stats.bounty > 10) {
                             if (n.x < player.x) n.vx += 0.05; else n.vx -= 0.05;
                             if (n.y < player.y) n.vy += 0.05; else n.vy -= 0.05;
-                            n.vx *= 0.98; n.vy *= 0.98; n.x += n.vx; n.y += n.vy;
+                            n.vx *= 0.98; n.vy *= 0.98; 
+                            n.x += n.vx; n.y += n.vy;
                         } else {
                             n.x += n.dir * 2;
                         }
                     }
 
+                    // Collision with Player
                     if (Math.hypot(player.x - n.x, player.y - n.y) < 30) {
-                        if (n.type === 'merchant' && stats.faction === 'PIRATE' && keys["KeyR"]) {
-                            stats.gold += Math.floor(Math.random() * 25) + 25;
-                            stats.bounty += 150; npcs.splice(i, 1); updateHUD();
+                        if (n.type === 'merchant') {
+                            // NEW: Only Pirates can rob, and ONLY if pressing 'R'
+                            if (stats.faction === 'PIRATE' && keys["KeyR"]) {
+                                let loot = Math.floor(Math.random() * 25) + 25;
+                                stats.gold += loot;
+                                stats.bounty += 150; 
+                                npcs.splice(i, 1); 
+                                updateHUD();
+                            }
                         } else if (n.type === 'police' && stats.bounty > 10) {
                             if (stats.gold >= stats.bounty) {
-                                stats.gold -= Math.floor(stats.bounty); stats.bounty = 0; 
-                                npcs.splice(i, 1); player.vx = (player.x < n.x) ? -5 : 5; 
-                            } else { die("ARRESTED BY AETHER POLICE!"); }
+                                stats.gold -= Math.floor(stats.bounty); 
+                                stats.bounty = 0; 
+                                npcs.splice(i, 1);
+                                player.vx = (player.x < n.x) ? -5 : 5; 
+                            } else {
+                                die("ARRESTED BY AETHER POLICE!");
+                            }
                         }
                     }
-                    if (n.x < -200 || n.x > 1100 || n.y < -100 || n.y > 600) npcs.splice(i, 1);
+                    
+                    if (n.x < -200 || n.x > 1100 || n.y < -100 || n.y > 600) {
+                        npcs.splice(i, 1);
+                    }
                 }
             }
 
@@ -287,7 +305,8 @@
     }
 
     function refreshMarket(p) {
-        let trade = document.getElementById("tradeOptions"); trade.innerHTML = "";
+        let trade = document.getElementById("tradeOptions");
+        trade.innerHTML = "";
         const resourceOrigins = { iron: 2, silk: -1, crystals: -3, lightning: -2 };
 
         ["iron", "silk", "crystals", "lightning"].forEach(res => {
@@ -366,60 +385,53 @@
                 ctx.fillStyle = "#5d4037"; ctx.beginPath(); ctx.moveTo(p.x-50, p.y); ctx.lineTo(p.x+50, p.y); ctx.lineTo(p.x, p.y+50); ctx.fill();
                 ctx.fillStyle = p.color; ctx.beginPath(); ctx.arc(p.x, p.y-10, 35, Math.PI, 0); ctx.fill();
                 ctx.fillStyle = "white"; ctx.fillText(p.name, p.x - 40, p.y + 60);
+                if(p.name === "TESLA SPIRE" && Math.random() > 0.97) {
+                    ctx.strokeStyle = "cyan"; ctx.lineWidth = 2;
+                    ctx.beginPath(); ctx.moveTo(p.x, p.y-40); ctx.lineTo(p.x+(Math.random()-0.5)*60, p.y-100); ctx.stroke();
+                }
             }
         });
 
-        droppedCrates.forEach(c => {
-            ctx.fillStyle = "#d35400"; ctx.fillRect(c.x - 6, c.y - 6, 12, 12);
-            ctx.strokeStyle = "#fff"; ctx.strokeRect(c.x - 6, c.y - 6, 12, 12);
-        });
-
+        // DRAW NPCs
         npcs.forEach(n => {
             if (n.type === 'merchant') {
                 ctx.fillStyle = "#ecf0f1"; 
                 ctx.beginPath(); ctx.ellipse(n.x, n.y, 20, 10, 0, 0, Math.PI * 2); ctx.fill();
+                ctx.fillStyle = "#95a5a6"; ctx.fillRect(n.x - 5, n.y - 15, 10, 10); 
+                
+                // NEW: Show "[R] TO ROB" if you are a Pirate and get close
                 if (stats.faction === 'PIRATE' && Math.hypot(player.x - n.x, player.y - n.y) < 45) {
-                    ctx.fillStyle = "#e74c3c"; ctx.font = "bold 12px Courier New"; ctx.fillText("[R] TO ROB", n.x - 30, n.y - 25);
+                    ctx.fillStyle = "#e74c3c";
+                    ctx.font = "bold 12px Courier New";
+                    ctx.fillText("[R] TO ROB", n.x - 30, n.y - 25);
                 }
+                
             } else if (n.type === 'police') {
                 ctx.fillStyle = "#2980b9"; 
                 let pDir = (stats.bounty > 10) ? ((n.x < player.x) ? 1 : -1) : n.dir;
                 ctx.beginPath(); ctx.moveTo(n.x + (pDir > 0 ? 15 : -15), n.y); ctx.lineTo(n.x - (pDir > 0 ? 15 : -15), n.y - 10); ctx.lineTo(n.x - (pDir > 0 ? 15 : -15), n.y + 10); ctx.fill();
+                
+                if (Date.now() % 300 < 150) {
+                    ctx.fillStyle = "#e74c3c"; ctx.beginPath(); ctx.arc(n.x, n.y - 5, 4, 0, Math.PI * 2); ctx.fill();
+                } else {
+                    ctx.fillStyle = "#3498db"; ctx.beginPath(); ctx.arc(n.x, n.y - 5, 4, 0, Math.PI * 2); ctx.fill();
+                }
             }
         });
 
+        // DRAW PLAYER 
         let x = player.x; let y = player.y;
         let capCol = (stats.faction === "PIRATE") ? "#c0392b" : "#2980b9";
 
         ctx.save();
-        ctx.translate(x, y); ctx.scale(player.facing, 1); ctx.translate(-x, -y);
+        ctx.translate(x, y);
+        ctx.scale(player.facing, 1);
+        ctx.translate(-x, -y);
 
-        if(stats.shipType === "SCREW_YOU_PIRATES") {
-            ctx.fillStyle = "#bdc3c7"; ctx.beginPath(); ctx.ellipse(x, y - 25, 65, 20, 0, 0, Math.PI * 2); ctx.fill();
-            ctx.strokeStyle = "#2f3640"; ctx.lineWidth = 2; ctx.stroke();
-
-            ctx.strokeStyle = "#b58331"; ctx.lineWidth = 3;
-            ctx.beginPath(); ctx.moveTo(x - 45, y + 5); ctx.lineTo(x + 45, y + 5); ctx.stroke();
-
-            ctx.fillStyle = "#f1c40f"; ctx.fillRect(x + 30, y - 5, 20, 14);
-            ctx.strokeRect(x + 30, y - 5, 20, 14);
-
-            ctx.fillStyle = "#7f8c8d"; ctx.fillRect(x - 20, y - 2, 40, 16);
-            ctx.strokeRect(x - 20, y - 2, 40, 16);
-
-            ctx.fillStyle = "#e74c3c";
-            ctx.fillRect(x - 12, y + 14, 6, 3);
-            ctx.fillRect(x + 6, y + 14, 6, 3);
-
-            ctx.fillStyle = "#34495e"; ctx.fillRect(x - 50, y - 8, 20, 18);
-            ctx.fillRect(x - 56, y - 12, 10, 8); ctx.fillRect(x - 56, y + 10, 10, 8);
-
-            ctx.fillStyle = "#fff"; ctx.font = "10px Courier New";
-            ctx.fillText("[X] DROP CARGO", x - 35, y - 50);
-
-        } else if(stats.shipType === "MUSHROOM") {
+        if(stats.shipType === "MUSHROOM") {
             ctx.fillStyle = "#f5f6fa"; ctx.beginPath(); ctx.moveTo(x - 7, y + 12); ctx.quadraticCurveTo(x - 9, y, x - 6, y - 3); ctx.lineTo(x + 6, y - 3); ctx.quadraticCurveTo(x + 9, y, x + 7, y + 12); ctx.closePath(); ctx.fill();
             ctx.fillStyle = capCol; ctx.beginPath(); ctx.ellipse(x, y - 6, 27, 17, 0, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = "white"; [[-11,-11,4], [9,-13,5], [15,-3,3], [-13,-1,4], [1,-5,5]].forEach(d => { ctx.beginPath(); ctx.arc(x+d[0], y+d[1], d[2], 0, Math.PI*2); ctx.fill(); });
         } else if(stats.shipType === "BIPLANE") {
             ctx.fillStyle = "#d35400"; ctx.fillRect(x-20, y-5, 40, 10);
             ctx.fillStyle = "#bdc3c7"; ctx.fillRect(x-15, y-15, 30, 5); ctx.fillRect(x-15, y+10, 30, 5);
@@ -428,23 +440,36 @@
             ctx.fillStyle = "#b58331"; ctx.fillRect(x-15, y+15, 30, 10);
         } else if(stats.shipType === "INTERCEPTOR") {
             ctx.fillStyle = "#2c3e50"; ctx.beginPath(); ctx.moveTo(x+25, y); ctx.lineTo(x-15, y-10); ctx.lineTo(x-15, y+10); ctx.closePath(); ctx.fill();
+            ctx.fillStyle = "#e67e22"; ctx.beginPath(); ctx.arc(x-18, y, 5, 0, Math.PI*2); ctx.fill();
         } else if (stats.shipType === "ZEPPELIN") {
-            ctx.fillStyle = "#bdc3c7"; ctx.beginPath(); ctx.ellipse(x, y - 15, 60, 18, 0, 0, Math.PI * 2); ctx.fill();
+            ctx.strokeStyle = "#7f8c8d"; ctx.lineWidth = 2;
+            ctx.beginPath(); ctx.moveTo(x - 35, y - 5); ctx.lineTo(x - 35, y + 15); ctx.stroke(); 
+            ctx.beginPath(); ctx.moveTo(x, y - 5); ctx.lineTo(x, y + 15); ctx.stroke(); 
+            ctx.beginPath(); ctx.moveTo(x + 35, y - 5); ctx.lineTo(x + 35, y + 15); ctx.stroke(); 
+            ctx.beginPath(); ctx.moveTo(x - 35, y + 10); ctx.lineTo(x + 35, y + 10); ctx.stroke(); 
+
+            ctx.fillStyle = "#bdc3c7"; 
+            ctx.beginPath(); ctx.ellipse(x, y - 15, 60, 18, 0, 0, Math.PI * 2); ctx.fill();
+
             ctx.fillStyle = "#2c3e50"; ctx.fillRect(x - 45, y + 5, 20, 12);
+            if (Date.now() % 200 < 100) {
+                ctx.fillStyle = "#e74c3c"; ctx.fillRect(x - 52, y + 8, 7, 6);
+            }
+
+            ctx.fillStyle = "#8e44ad"; ctx.fillRect(x - 15, y + 8, 30, 8);
+            ctx.fillStyle = "#2c3e50"; 
+            ctx.fillRect(x - 10, y + 14, 6, 2); 
+            ctx.fillRect(x, y + 14, 6, 2);
+
+            ctx.fillStyle = "#f1c40f"; ctx.fillRect(x + 25, y + 5, 18, 10);
+            ctx.fillStyle = "#87ceeb"; ctx.fillRect(x + 35, y + 7, 6, 4); 
         }
 
+        let prop = (Date.now() % 200 < 100) ? 3 : 13;
+        ctx.strokeStyle = "#b58331"; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(x - 27, y - 6 - prop); ctx.lineTo(x - 27, y - 6 + prop); ctx.stroke();
+        
         ctx.restore(); 
-
-        if (parasitePlane.active) {
-            parasitePlane.angle += 0.05;
-            let px = x + Math.cos(parasitePlane.angle) * parasitePlane.dist;
-            let py = y + Math.sin(parasitePlane.angle) * (parasitePlane.dist * 0.4);
-
-            ctx.fillStyle = "#e67e22";
-            ctx.beginPath(); ctx.moveTo(px + 10, py); ctx.lineTo(px - 8, py - 5); ctx.lineTo(px - 8, py + 5); ctx.closePath(); ctx.fill();
-            ctx.fillStyle = "#fff"; ctx.font = "9px Courier New";
-            ctx.fillText("ESCORT", px - 15, py - 8);
-        }
     }
 </script>
 </body>
