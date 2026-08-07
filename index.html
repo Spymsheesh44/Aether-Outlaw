@@ -2,6 +2,7 @@
 <html>
 <head>
     <title>Aether Outlaw: The Travelers Update</title>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <style>
         :root { --brass: #b58331; --copper: #d35400; --iron: #2f3640; --paper: #f1e5c8; --sky: #4a69bd; --lava: #ff4500; }
         body { background: #1a120b; color: var(--iron); font-family: 'Courier New', monospace; display: flex; flex-direction: column; align-items: center; margin: 0; overflow: hidden; touch-action: none; }
@@ -70,6 +71,20 @@
     </div>
 
 <script>
+    // ==========================================
+    // MULTIPLAYER SETUP: PASTE YOUR KEYS HERE
+    // ==========================================
+    const SUPABASE_URL = 'sb_publishable_CaU_X-S_u6AErOkbaFZQzA_Fqum3Tvi';
+    const SUPABASE_ANON_KEY = 'sb_secret_qLTBaziv2RCDUd6vVfgTOg_Ujx2jI5R';
+    
+    let supabase, room;
+    let networkPlayers = {}; // Stores other players in the game
+
+    if (SUPABASE_URL !== 'https://zhibttnavdhwbqkudiqb.supabase.co') {
+        supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+    }
+    // ==========================================
+
     const canvas = document.getElementById("gameCanvas");
     const ctx = canvas.getContext("2d");
     let state = "login";
@@ -130,7 +145,9 @@
     ];
 
     function startGame(f) {
-        stats.name = document.getElementById("usernameInput").value.toUpperCase() || "PILOT";
+        // Generate a random ID if they don't enter a name so players don't overwrite each other
+        let defaultName = "PILOT_" + Math.floor(Math.random() * 9999);
+        stats.name = document.getElementById("usernameInput").value.toUpperCase() || defaultName;
         stats.faction = f;
         stats.sector = (f === 'PIRATE') ? -4 : 0;
         stats.bounty = (f === 'PIRATE') ? 200 : 0; 
@@ -139,6 +156,17 @@
         canvas.style.display = "block";
         state = "flying";
         initWeather();
+
+        // INIT MULTIPLAYER CONNECTION
+        if (supabase) {
+            room = supabase.channel('aether-lobby');
+            room.on('broadcast', { event: 'player-move' }, ({ payload }) => {
+                if (payload.id !== stats.name) {
+                    networkPlayers[payload.id] = payload;
+                }
+            }).subscribe();
+        }
+
         loop();
     }
 
@@ -163,6 +191,26 @@
         weatherParticles = [];
         for(let i=0; i<50; i++) weatherParticles.push({ x: Math.random()*900, y: Math.random()*500, s: Math.random()*2+1 });
     }
+
+    // MULTIPLAYER BROADCAST LOOP (Runs 10 times a second to prevent lag/limits)
+    setInterval(() => {
+        if (state === "flying" && room) {
+            room.send({
+                type: 'broadcast',
+                event: 'player-move',
+                payload: {
+                    id: stats.name,
+                    x: player.x,
+                    y: player.y,
+                    facing: player.facing,
+                    sector: stats.sector,
+                    shipType: stats.shipType,
+                    faction: stats.faction,
+                    lastSeen: Date.now()
+                }
+            });
+        }
+    }, 100);
 
     function loop() {
         if (state === "flying") {
@@ -363,6 +411,65 @@
         document.getElementById("maxDisp").innerText = stats.cargoMax;
     }
 
+    // NEW: Helper function to draw ships so we can draw other players easily
+    function drawShip(x, y, sType, sFac, sFacing, sName) {
+        let capCol = (sFac === "PIRATE") ? "#c0392b" : "#2980b9";
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.scale(sFacing, 1);
+        ctx.translate(-x, -y);
+
+        if(sType === "MUSHROOM") {
+            ctx.fillStyle = "#f5f6fa"; ctx.beginPath(); ctx.moveTo(x - 7, y + 12); ctx.quadraticCurveTo(x - 9, y, x - 6, y - 3); ctx.lineTo(x + 6, y - 3); ctx.quadraticCurveTo(x + 9, y, x + 7, y + 12); ctx.closePath(); ctx.fill();
+            ctx.fillStyle = capCol; ctx.beginPath(); ctx.ellipse(x, y - 6, 27, 17, 0, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = "white"; [[-11,-11,4], [9,-13,5], [15,-3,3], [-13,-1,4], [1,-5,5]].forEach(d => { ctx.beginPath(); ctx.arc(x+d[0], y+d[1], d[2], 0, Math.PI*2); ctx.fill(); });
+        } else if(sType === "BIPLANE") {
+            ctx.fillStyle = "#d35400"; ctx.fillRect(x-20, y-5, 40, 10);
+            ctx.fillStyle = "#bdc3c7"; ctx.fillRect(x-15, y-15, 30, 5); ctx.fillRect(x-15, y+10, 30, 5);
+        } else if(sType === "CLIPPER") {
+            ctx.fillStyle = "#7f8c8d"; ctx.beginPath(); ctx.ellipse(x, y, 40, 20, 0, 0, Math.PI*2); ctx.fill();
+            ctx.fillStyle = "#b58331"; ctx.fillRect(x-15, y+15, 30, 10);
+        } else if(sType === "INTERCEPTOR") {
+            ctx.fillStyle = "#2c3e50"; ctx.beginPath(); ctx.moveTo(x+25, y); ctx.lineTo(x-15, y-10); ctx.lineTo(x-15, y+10); ctx.closePath(); ctx.fill();
+            ctx.fillStyle = "#e67e22"; ctx.beginPath(); ctx.arc(x-18, y, 5, 0, Math.PI*2); ctx.fill();
+        } else if (sType === "ZEPPELIN") {
+            ctx.strokeStyle = "#7f8c8d"; ctx.lineWidth = 2;
+            ctx.beginPath(); ctx.moveTo(x - 35, y - 5); ctx.lineTo(x - 35, y + 15); ctx.stroke(); 
+            ctx.beginPath(); ctx.moveTo(x, y - 5); ctx.lineTo(x, y + 15); ctx.stroke(); 
+            ctx.beginPath(); ctx.moveTo(x + 35, y - 5); ctx.lineTo(x + 35, y + 15); ctx.stroke(); 
+            ctx.beginPath(); ctx.moveTo(x - 35, y + 10); ctx.lineTo(x + 35, y + 10); ctx.stroke(); 
+
+            ctx.fillStyle = "#bdc3c7"; 
+            ctx.beginPath(); ctx.ellipse(x, y - 15, 60, 18, 0, 0, Math.PI * 2); ctx.fill();
+
+            ctx.fillStyle = "#2c3e50"; ctx.fillRect(x - 45, y + 5, 20, 12);
+            if (Date.now() % 200 < 100) {
+                ctx.fillStyle = "#e74c3c"; ctx.fillRect(x - 52, y + 8, 7, 6);
+            }
+
+            ctx.fillStyle = "#8e44ad"; ctx.fillRect(x - 15, y + 8, 30, 8);
+            ctx.fillStyle = "#2c3e50"; 
+            ctx.fillRect(x - 10, y + 14, 6, 2); 
+            ctx.fillRect(x, y + 14, 6, 2);
+
+            ctx.fillStyle = "#f1c40f"; ctx.fillRect(x + 25, y + 5, 18, 10);
+            ctx.fillStyle = "#87ceeb"; ctx.fillRect(x + 35, y + 7, 6, 4); 
+        }
+
+        let prop = (Date.now() % 200 < 100) ? 3 : 13;
+        ctx.strokeStyle = "#b58331"; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(x - 27, y - 6 - prop); ctx.lineTo(x - 27, y - 6 + prop); ctx.stroke();
+        
+        ctx.restore(); 
+
+        // Draw Player Name
+        ctx.fillStyle = "white";
+        ctx.font = "bold 10px Courier New";
+        ctx.textAlign = "center";
+        ctx.fillText(sName, x, y - 25);
+        ctx.textAlign = "left";
+    }
+
     function draw() {
         ctx.clearRect(0, 0, 900, 500);
         ctx.fillStyle = (stats.sector < 0) ? "#2c3e50" : (stats.sector >= 10 ? "#8e44ad" : "#4a69bd");
@@ -419,57 +526,25 @@
             }
         });
 
-        // DRAW PLAYER 
-        let x = player.x; let y = player.y;
-        let capCol = (stats.faction === "PIRATE") ? "#c0392b" : "#2980b9";
-
-        ctx.save();
-        ctx.translate(x, y);
-        ctx.scale(player.facing, 1);
-        ctx.translate(-x, -y);
-
-        if(stats.shipType === "MUSHROOM") {
-            ctx.fillStyle = "#f5f6fa"; ctx.beginPath(); ctx.moveTo(x - 7, y + 12); ctx.quadraticCurveTo(x - 9, y, x - 6, y - 3); ctx.lineTo(x + 6, y - 3); ctx.quadraticCurveTo(x + 9, y, x + 7, y + 12); ctx.closePath(); ctx.fill();
-            ctx.fillStyle = capCol; ctx.beginPath(); ctx.ellipse(x, y - 6, 27, 17, 0, 0, Math.PI * 2); ctx.fill();
-            ctx.fillStyle = "white"; [[-11,-11,4], [9,-13,5], [15,-3,3], [-13,-1,4], [1,-5,5]].forEach(d => { ctx.beginPath(); ctx.arc(x+d[0], y+d[1], d[2], 0, Math.PI*2); ctx.fill(); });
-        } else if(stats.shipType === "BIPLANE") {
-            ctx.fillStyle = "#d35400"; ctx.fillRect(x-20, y-5, 40, 10);
-            ctx.fillStyle = "#bdc3c7"; ctx.fillRect(x-15, y-15, 30, 5); ctx.fillRect(x-15, y+10, 30, 5);
-        } else if(stats.shipType === "CLIPPER") {
-            ctx.fillStyle = "#7f8c8d"; ctx.beginPath(); ctx.ellipse(x, y, 40, 20, 0, 0, Math.PI*2); ctx.fill();
-            ctx.fillStyle = "#b58331"; ctx.fillRect(x-15, y+15, 30, 10);
-        } else if(stats.shipType === "INTERCEPTOR") {
-            ctx.fillStyle = "#2c3e50"; ctx.beginPath(); ctx.moveTo(x+25, y); ctx.lineTo(x-15, y-10); ctx.lineTo(x-15, y+10); ctx.closePath(); ctx.fill();
-            ctx.fillStyle = "#e67e22"; ctx.beginPath(); ctx.arc(x-18, y, 5, 0, Math.PI*2); ctx.fill();
-        } else if (stats.shipType === "ZEPPELIN") {
-            ctx.strokeStyle = "#7f8c8d"; ctx.lineWidth = 2;
-            ctx.beginPath(); ctx.moveTo(x - 35, y - 5); ctx.lineTo(x - 35, y + 15); ctx.stroke(); 
-            ctx.beginPath(); ctx.moveTo(x, y - 5); ctx.lineTo(x, y + 15); ctx.stroke(); 
-            ctx.beginPath(); ctx.moveTo(x + 35, y - 5); ctx.lineTo(x + 35, y + 15); ctx.stroke(); 
-            ctx.beginPath(); ctx.moveTo(x - 35, y + 10); ctx.lineTo(x + 35, y + 10); ctx.stroke(); 
-
-            ctx.fillStyle = "#bdc3c7"; 
-            ctx.beginPath(); ctx.ellipse(x, y - 15, 60, 18, 0, 0, Math.PI * 2); ctx.fill();
-
-            ctx.fillStyle = "#2c3e50"; ctx.fillRect(x - 45, y + 5, 20, 12);
-            if (Date.now() % 200 < 100) {
-                ctx.fillStyle = "#e74c3c"; ctx.fillRect(x - 52, y + 8, 7, 6);
+        // DRAW OTHER NETWORK PLAYERS
+        let now = Date.now();
+        for (let id in networkPlayers) {
+            let np = networkPlayers[id];
+            // Remove players if they haven't sent data in 3 seconds
+            if (now - np.lastSeen > 3000) {
+                delete networkPlayers[id];
+                continue;
             }
-
-            ctx.fillStyle = "#8e44ad"; ctx.fillRect(x - 15, y + 8, 30, 8);
-            ctx.fillStyle = "#2c3e50"; 
-            ctx.fillRect(x - 10, y + 14, 6, 2); 
-            ctx.fillRect(x, y + 14, 6, 2);
-
-            ctx.fillStyle = "#f1c40f"; ctx.fillRect(x + 25, y + 5, 18, 10);
-            ctx.fillStyle = "#87ceeb"; ctx.fillRect(x + 35, y + 7, 6, 4); 
+            // Only draw them if they are in your sector
+            if (np.sector === stats.sector) {
+                drawShip(np.x, np.y, np.shipType, np.faction, np.facing, np.id);
+            }
         }
 
-        let prop = (Date.now() % 200 < 100) ? 3 : 13;
-        ctx.strokeStyle = "#b58331"; ctx.lineWidth = 2;
-        ctx.beginPath(); ctx.moveTo(x - 27, y - 6 - prop); ctx.lineTo(x - 27, y - 6 + prop); ctx.stroke();
-        
-        ctx.restore(); 
+        // DRAW LOCAL PLAYER 
+        if (state === "flying") {
+            drawShip(player.x, player.y, stats.shipType, stats.faction, player.facing, stats.name);
+        }
     }
 </script>
 </body>
