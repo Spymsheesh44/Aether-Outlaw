@@ -75,14 +75,20 @@
     // MULTIPLAYER SETUP
     // ==========================================
     const SUPABASE_URL = 'https://zhibttnavdhwbqkudiqb.supabase.co';
-    const SUPABASE_ANON_KEY = 'EyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InpoaWJ0dG5hdmRod2Jxa3VkaXFiIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODYxMDkwNDksImV4cCI6MjEwMTY4NTA0OX0.VPJ30R75tJ9AHW3Uil2NQ0sv2ZPZSpqV2IhRDBVUhHg';
+    // Notice the lowercase "e" at the very beginning here:
+    const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InpoaWJ0dG5hdmRod2Jxa3VkaXFiIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODYxMDkwNDksImV4cCI6MjEwMTY4NTA0OX0.VPJ30R75tJ9AHW3Uil2NQ0sv2ZPZSpqV2IhRDBVUhHg';
     
     let supabase, room;
     let networkPlayers = {}; 
 
-    // Connects only if the keys are properly filled in
-    if (SUPABASE_URL && SUPABASE_ANON_KEY) {
-        supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+    // Use a try/catch so a bad key doesn't break the buttons!
+    try {
+        if (SUPABASE_URL && SUPABASE_ANON_KEY) {
+            supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+        }
+    } catch (error) {
+        console.warn("Multiplayer disabled: Check your Supabase URL and Key.", error);
+        supabase = null;
     }
     // ==========================================
 
