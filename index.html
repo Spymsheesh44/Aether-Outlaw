@@ -72,15 +72,15 @@
 
 <script>
     // ==========================================
-    // MULTIPLAYER SETUP: PASTE YOUR KEYS HERE
+    // MULTIPLAYER SETUP
     // ==========================================
-    const SUPABASE_URL = 'sb_publishable_CaU_X-S_u6AErOkbaFZQzA_Fqum3Tvi';
-    const SUPABASE_ANON_KEY = 'sb_secret_qLTBaziv2RCDUd6vVfgTOg_Ujx2jI5R';
+    const SUPABASE_URL = 'https://zhibttnavdhwbqkudiqb.supabase.co';
+    const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InpoaWJ0dG5hdmRod2Jxa3VkaXFiIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODYxMDkwNDksImV4cCI6MjEwMTY4NTA0OX0.VPJ30R75tJ9AHW3Uil2NQ0sv2ZPZSpqV2IhRDBVUhHg';
     
     let supabase, room;
-    let networkPlayers = {}; // Stores other players in the game
+    let networkPlayers = {}; 
 
-    if (SUPABASE_URL !== 'https://zhibttnavdhwbqkudiqb.supabase.co') {
+    if (SUPABASE_URL && SUPABASE_URL.startsWith('http')) {
         supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
     }
     // ==========================================
@@ -145,7 +145,6 @@
     ];
 
     function startGame(f) {
-        // Generate a random ID if they don't enter a name so players don't overwrite each other
         let defaultName = "PILOT_" + Math.floor(Math.random() * 9999);
         stats.name = document.getElementById("usernameInput").value.toUpperCase() || defaultName;
         stats.faction = f;
@@ -157,7 +156,6 @@
         state = "flying";
         initWeather();
 
-        // INIT MULTIPLAYER CONNECTION
         if (supabase) {
             room = supabase.channel('aether-lobby');
             room.on('broadcast', { event: 'player-move' }, ({ payload }) => {
@@ -192,7 +190,6 @@
         for(let i=0; i<50; i++) weatherParticles.push({ x: Math.random()*900, y: Math.random()*500, s: Math.random()*2+1 });
     }
 
-    // MULTIPLAYER BROADCAST LOOP (Runs 10 times a second to prevent lag/limits)
     setInterval(() => {
         if (state === "flying" && room) {
             room.send({
@@ -284,10 +281,8 @@
                         }
                     }
 
-                    // Collision with Player
                     if (Math.hypot(player.x - n.x, player.y - n.y) < 30) {
                         if (n.type === 'merchant') {
-                            // NEW: Only Pirates can rob, and ONLY if pressing 'R'
                             if (stats.faction === 'PIRATE' && keys["KeyR"]) {
                                 let loot = Math.floor(Math.random() * 25) + 25;
                                 stats.gold += loot;
@@ -411,7 +406,6 @@
         document.getElementById("maxDisp").innerText = stats.cargoMax;
     }
 
-    // NEW: Helper function to draw ships so we can draw other players easily
     function drawShip(x, y, sType, sFac, sFacing, sName) {
         let capCol = (sFac === "PIRATE") ? "#c0392b" : "#2980b9";
         ctx.save();
@@ -462,7 +456,6 @@
         
         ctx.restore(); 
 
-        // Draw Player Name
         ctx.fillStyle = "white";
         ctx.font = "bold 10px Courier New";
         ctx.textAlign = "center";
@@ -499,14 +492,12 @@
             }
         });
 
-        // DRAW NPCs
         npcs.forEach(n => {
             if (n.type === 'merchant') {
                 ctx.fillStyle = "#ecf0f1"; 
                 ctx.beginPath(); ctx.ellipse(n.x, n.y, 20, 10, 0, 0, Math.PI * 2); ctx.fill();
                 ctx.fillStyle = "#95a5a6"; ctx.fillRect(n.x - 5, n.y - 15, 10, 10); 
                 
-                // NEW: Show "[R] TO ROB" if you are a Pirate and get close
                 if (stats.faction === 'PIRATE' && Math.hypot(player.x - n.x, player.y - n.y) < 45) {
                     ctx.fillStyle = "#e74c3c";
                     ctx.font = "bold 12px Courier New";
@@ -526,22 +517,18 @@
             }
         });
 
-        // DRAW OTHER NETWORK PLAYERS
         let now = Date.now();
         for (let id in networkPlayers) {
             let np = networkPlayers[id];
-            // Remove players if they haven't sent data in 3 seconds
             if (now - np.lastSeen > 3000) {
                 delete networkPlayers[id];
                 continue;
             }
-            // Only draw them if they are in your sector
             if (np.sector === stats.sector) {
                 drawShip(np.x, np.y, np.shipType, np.faction, np.facing, np.id);
             }
         }
 
-        // DRAW LOCAL PLAYER 
         if (state === "flying") {
             drawShip(player.x, player.y, stats.shipType, stats.faction, player.facing, stats.name);
         }
