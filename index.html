@@ -122,14 +122,15 @@
 
     let islands = [
         { name: "PIRATE COVE", sector: -4, x: 450, y: 250, color: "#2d3436", produces: "none", shipyard: ["INTERCEPTOR"] },
-        { name: "CRYSTAL CRAGS", sector: -3, x: 200, y: 150, color: "#a29bfe", produces: "crystals", price: 25 },
+        { name: "CRYSTAL CRAGS", sector: -3, x: 200, y: 150, color: "#a29bfe", produces: "crystals", price: 25, shipyard: ["PHANTOM"] },
         { name: "TESLA SPIRE", sector: -2, x: 450, y: 200, color: "#ffeaa7", produces: "lightning", price: 50 },
         { name: "SILK WEAVER", sector: -1, x: 600, y: 350, color: "#fd79a8", produces: "silk", price: 30 },
-        { name: "SPAWN ISLAND", sector: 0, x: 450, y: 150, color: "#7f8c8d", produces: "none", shipyard: ["BIPLANE"] },
-        { name: "NEON HUB", sector: 1, x: 450, y: 300, color: "#00f2fe", produces: "none", shipyard: ["CLIPPER", "ZEPPELIN"] },
+        { name: "SPAWN ISLAND", sector: 0, x: 450, y: 150, color: "#7f8c8d", produces: "none", shipyard: ["BIPLANE", "LEVIATHAN"] },
+        { name: "NEON HUB", sector: 1, x: 450, y: 300, color: "#00f2fe", produces: "none", shipyard: ["CLIPPER"] },
         { name: "CLOUD FORGE", sector: 2, x: 450, y: 150, color: "#636e72", produces: "iron", price: 15 },
-        { name: "AETHER'S EDGE", sector: 10, x: 450, y: 250, color: "#f1c40f", produces: "none", shipyard: ["PHANTOM", "LEVIATHAN"] }
+        { name: "AETHER'S EDGE", sector: 10, x: 450, y: 250, color: "#f1c40f", produces: "none", shipyard: ["ZEPPELIN"] }
     ];
+
 
     function startGame(f) {
         let defaultName = "PILOT_" + Math.floor(Math.random() * 9999);
