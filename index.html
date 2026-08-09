@@ -2,7 +2,6 @@
 <html>
 <head>
     <title>Aether Outlaw: The Travelers Update</title>
-    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <style>
         :root { --brass: #b58331; --copper: #d35400; --iron: #2f3640; --paper: #f1e5c8; --sky: #4a69bd; --lava: #ff4500; }
         body { background: #1a120b; color: var(--iron); font-family: 'Courier New', monospace; display: flex; flex-direction: column; align-items: center; margin: 0; overflow: hidden; touch-action: none; }
@@ -71,28 +70,6 @@
     </div>
 
 <script>
-    // ==========================================
-    // MULTIPLAYER SETUP
-    // ==========================================
-    const SUPABASE_URL = 'https://zhibttnavdhwbqkudiqb.supabase.co';
-    const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InpoaWJ0dG5hdmRod2Jxa3VkaXFiIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODYxMDkwNDksImV4cCI6MjEwMTY4NTA0OX0.VPJ30R75tJ9AHW3Uil2NQ0sv2ZPZSpqV2IhRDBVUhHg';
-    
-    let supabase, room;
-    let networkPlayers = {}; 
-
-    try {
-        if (SUPABASE_URL && SUPABASE_ANON_KEY) {
-            // We added auth options here to stop Tracking Prevention from crashing the game
-            supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
-                auth: { persistSession: false } 
-            });
-        }
-    } catch (error) {
-        console.warn("Multiplayer disabled.", error);
-        supabase = null;
-    }
-    // ==========================================
-
     const canvas = document.getElementById("gameCanvas");
     const ctx = canvas.getContext("2d");
     let state = "login";
@@ -114,7 +91,9 @@
         "BIPLANE": { name: "Biplane", cost: 400, cargo: 3, speed: 0.6, gravity: 0.15, stall: true },
         "CLIPPER": { name: "Clipper", cost: 1200, cargo: 15, speed: 0.25, gravity: 0.08 },
         "INTERCEPTOR": { name: "Interceptor", cost: 1500, cargo: 4, speed: 0.8, gravity: 0.04 },
-        "ZEPPELIN": { name: "Zeppelin", cost: 2000, cargo: 30, speed: 0.115, gravity: 0.01 }
+        "ZEPPELIN": { name: "Zeppelin", cost: 2000, cargo: 30, speed: 0.115, gravity: 0.01 },
+        "PHANTOM": { name: "Phantom", cost: 3000, cargo: 6, speed: 0.85, gravity: 0.05 },
+        "LEVIATHAN": { name: "Leviathan", cost: 5000, cargo: 50, speed: 0.1, gravity: 0.08 }
     };
 
     window.addEventListener("keydown", e => { keys[e.code] = true; });
@@ -149,12 +128,23 @@
         { name: "SPAWN ISLAND", sector: 0, x: 450, y: 150, color: "#7f8c8d", produces: "none", shipyard: ["BIPLANE"] },
         { name: "NEON HUB", sector: 1, x: 450, y: 300, color: "#00f2fe", produces: "none", shipyard: ["CLIPPER", "ZEPPELIN"] },
         { name: "CLOUD FORGE", sector: 2, x: 450, y: 150, color: "#636e72", produces: "iron", price: 15 },
-        { name: "AETHER'S EDGE", sector: 10, x: 450, y: 250, color: "#f1c40f", produces: "none" }
+        { name: "AETHER'S EDGE", sector: 10, x: 450, y: 250, color: "#f1c40f", produces: "none", shipyard: ["PHANTOM", "LEVIATHAN"] }
     ];
 
     function startGame(f) {
         let defaultName = "PILOT_" + Math.floor(Math.random() * 9999);
         stats.name = document.getElementById("usernameInput").value.toUpperCase() || defaultName;
+        
+        // ==========================================
+        // THE SECRET EASTER EGG!
+        // ==========================================
+        if (stats.name === "GHOST") {
+            console.log("Secret unlock found!");
+            stats.gold = 9999;           
+            stats.shipType = "ZEPPELIN"; 
+        }
+        // ==========================================
+
         stats.faction = f;
         stats.sector = (f === 'PIRATE') ? -4 : 0;
         stats.bounty = (f === 'PIRATE') ? 200 : 0; 
@@ -163,16 +153,6 @@
         canvas.style.display = "block";
         state = "flying";
         initWeather();
-
-        if (supabase) {
-            room = supabase.channel('aether-lobby');
-            room.on('broadcast', { event: 'player-move' }, ({ payload }) => {
-                if (payload.id !== stats.name) {
-                    networkPlayers[payload.id] = payload;
-                }
-            }).subscribe();
-        }
-
         loop();
     }
 
@@ -197,25 +177,6 @@
         weatherParticles = [];
         for(let i=0; i<50; i++) weatherParticles.push({ x: Math.random()*900, y: Math.random()*500, s: Math.random()*2+1 });
     }
-
-    setInterval(() => {
-        if (state === "flying" && room) {
-            room.send({
-                type: 'broadcast',
-                event: 'player-move',
-                payload: {
-                    id: stats.name,
-                    x: player.x,
-                    y: player.y,
-                    facing: player.facing,
-                    sector: stats.sector,
-                    shipType: stats.shipType,
-                    faction: stats.faction,
-                    lastSeen: Date.now()
-                }
-            });
-        }
-    }, 100);
 
     function loop() {
         if (state === "flying") {
@@ -275,7 +236,6 @@
             for (let i = npcs.length - 1; i >= 0; i--) {
                 let n = npcs[i];
                 if (n.sector === stats.sector) {
-                    
                     if (n.type === 'merchant') {
                         n.x += n.dir * 1.5; 
                     } else if (n.type === 'police') {
@@ -456,6 +416,32 @@
 
             ctx.fillStyle = "#f1c40f"; ctx.fillRect(x + 25, y + 5, 18, 10);
             ctx.fillStyle = "#87ceeb"; ctx.fillRect(x + 35, y + 7, 6, 4); 
+        } else if (sType === "PHANTOM") {
+            // Sleek, glowing stealth diamond
+            ctx.fillStyle = "#0984e3"; 
+            ctx.beginPath(); ctx.moveTo(x + 25, y); ctx.lineTo(x - 15, y - 12); ctx.lineTo(x - 10, y); ctx.lineTo(x - 15, y + 12); ctx.closePath(); ctx.fill();
+            
+            ctx.fillStyle = "#74b9ff"; // Core
+            ctx.beginPath(); ctx.moveTo(x + 15, y); ctx.lineTo(x - 5, y - 4); ctx.lineTo(x - 5, y + 4); ctx.closePath(); ctx.fill();
+            
+            // Pulsing engine glow
+            if (Date.now() % 200 < 100) {
+                ctx.fillStyle = "#00cec9"; ctx.beginPath(); ctx.arc(x - 15, y, 4, 0, Math.PI*2); ctx.fill();
+            }
+        } else if (sType === "LEVIATHAN") {
+            // Massive mechanical whale
+            ctx.fillStyle = "#2d3436"; // Iron body
+            ctx.beginPath(); ctx.ellipse(x, y, 50, 25, 0, 0, Math.PI*2); ctx.fill();
+            
+            ctx.fillStyle = "#b58331"; // Brass armor plates
+            ctx.fillRect(x - 30, y - 5, 60, 10);
+            
+            // Tail fin
+            ctx.fillStyle = "#636e72";
+            ctx.beginPath(); ctx.moveTo(x - 45, y); ctx.lineTo(x - 65, y - 15); ctx.lineTo(x - 65, y + 15); ctx.closePath(); ctx.fill();
+            
+            // Glowing yellow cockpit eyes
+            ctx.fillStyle = "#fdcb6e"; ctx.beginPath(); ctx.arc(x + 35, y - 5, 3, 0, Math.PI*2); ctx.fill();
         }
 
         let prop = (Date.now() % 200 < 100) ? 3 : 13;
@@ -524,18 +510,6 @@
                 }
             }
         });
-
-        let now = Date.now();
-        for (let id in networkPlayers) {
-            let np = networkPlayers[id];
-            if (now - np.lastSeen > 3000) {
-                delete networkPlayers[id];
-                continue;
-            }
-            if (np.sector === stats.sector) {
-                drawShip(np.x, np.y, np.shipType, np.faction, np.facing, np.id);
-            }
-        }
 
         if (state === "flying") {
             drawShip(player.x, player.y, stats.shipType, stats.faction, player.facing, stats.name);
