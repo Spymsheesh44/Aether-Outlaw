@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html>
 <head>
-    <title>Aether Outlaw: The Travelers Update</title>
+    <title>Aether Outlaw: Fleet Expansion</title>
     <style>
         :root { --brass: #b58331; --copper: #d35400; --iron: #2f3640; --paper: #f1e5c8; --sky: #4a69bd; --lava: #ff4500; }
         body { background: #1a120b; color: var(--iron); font-family: 'Courier New', monospace; display: flex; flex-direction: column; align-items: center; margin: 0; overflow: hidden; touch-action: none; }
@@ -9,7 +9,7 @@
         #auth-overlay { background: radial-gradient(circle, #3d2b1f, #1a120b); }
         #death-overlay { background: rgba(139, 0, 0, 0.85); display: none; color: white; }
         .auth-card, .death-card { background: var(--paper); padding: 40px; border: 8px double var(--brass); text-align: center; color: var(--iron); }
-        .hud { background: var(--iron); color: var(--brass); padding: 10px; width: 100%; display: none; justify-content: space-around; border-bottom: 4px solid var(--brass); z-index: 10; font-size: 11px; font-weight: bold; }
+        .hud { background: var(--iron); color: var(--brass); padding: 10px; width: 100%; display: none; justify-space: space-around; border-bottom: 4px solid var(--brass); z-index: 10; font-size: 11px; font-weight: bold; }
         .fuel-bar { width: 60px; height: 10px; border: 1px solid var(--brass); background: #000; display: inline-block; vertical-align: middle; }
         #fuelFill { background: #f1c40f; height: 100%; width: 100%; }
         canvas { background: var(--sky); border: 5px solid var(--iron); display: none; max-width: 95vw; max-height: 70vh; }
@@ -25,7 +25,7 @@
 
     <div id="auth-overlay">
         <div class="auth-card">
-            <h1 style="line-height: 0.8;">AETHER NAVIGATOR<br><span style="font-size: 14px; color: var(--copper);">THE TRAVELERS UPDATE</span></h1>
+            <h1 style="line-height: 0.8;">AETHER NAVIGATOR<br><span style="font-size: 14px; color: var(--copper);">FLEET EXPANSION</span></h1>
             <input type="text" id="usernameInput" placeholder="ENTER PILOT NAME..."><br><br>
             <div style="display:flex; gap:10px; justify-content:center;">
                 <button class="btn" onclick="startGame('TRADER')">Traders</button>
@@ -85,15 +85,19 @@
     let touchControl = { active: false, dx: 0, dy: 0 };
     let weatherParticles = [];
     let npcs = []; 
+    let dredgerTimer = 0;
 
     const SHIPS = {
         "MUSHROOM": { name: "Mushroom", cost: 0, cargo: 5, speed: 0.35, gravity: 0.05 },
         "BIPLANE": { name: "Biplane", cost: 400, cargo: 3, speed: 0.6, gravity: 0.15, stall: true },
         "CLIPPER": { name: "Clipper", cost: 1200, cargo: 15, speed: 0.25, gravity: 0.08 },
         "INTERCEPTOR": { name: "Interceptor", cost: 1500, cargo: 4, speed: 0.8, gravity: 0.04 },
+        "SAILER": { name: "Solar Sailer", cost: 1800, cargo: 12, speed: 0.50, gravity: 0.04 },
         "ZEPPELIN": { name: "Zeppelin", cost: 2000, cargo: 30, speed: 0.115, gravity: 0.01 },
+        "DREDGER": { name: "Sky Dredger", cost: 2500, cargo: 22, speed: 0.20, gravity: 0.07 },
         "PHANTOM": { name: "Phantom", cost: 3000, cargo: 6, speed: 0.85, gravity: 0.05 },
-        "LEVIATHAN": { name: "Leviathan", cost: 5000, cargo: 50, speed: 0.1, gravity: 0.08 }
+        "IRONCLAD": { name: "Ironclad", cost: 4200, cargo: 10, speed: 0.30, gravity: 0.12 },
+        "LEVIATHAN": { name: "Leviathan", cost: 5000, cargo: 50, speed: 0.10, gravity: 0.08 }
     };
 
     window.addEventListener("keydown", e => { keys[e.code] = true; });
@@ -121,30 +125,28 @@
     });
 
     let islands = [
-        { name: "PIRATE COVE", sector: -4, x: 450, y: 250, color: "#2d3436", produces: "none", shipyard: ["INTERCEPTOR"] },
+        { name: "PIRATE COVE", sector: -4, x: 450, y: 250, color: "#2d3436", produces: "none", shipyard: ["INTERCEPTOR", "IRONCLAD"] },
         { name: "CRYSTAL CRAGS", sector: -3, x: 200, y: 150, color: "#a29bfe", produces: "crystals", price: 25, shipyard: ["PHANTOM"] },
         { name: "TESLA SPIRE", sector: -2, x: 450, y: 200, color: "#ffeaa7", produces: "lightning", price: 50 },
-        { name: "SILK WEAVER", sector: -1, x: 600, y: 350, color: "#fd79a8", produces: "silk", price: 30 },
+        { name: "SILK WEAVER", sector: -1, x: 600, y: 350, color: "#fd79a8", produces: "silk", price: 30, shipyard: ["SAILER"] },
         { name: "SPAWN ISLAND", sector: 0, x: 450, y: 150, color: "#7f8c8d", produces: "none", shipyard: ["BIPLANE", "LEVIATHAN"] },
         { name: "NEON HUB", sector: 1, x: 450, y: 300, color: "#00f2fe", produces: "none", shipyard: ["CLIPPER"] },
-        { name: "CLOUD FORGE", sector: 2, x: 450, y: 150, color: "#636e72", produces: "iron", price: 15 },
+        { name: "CLOUD FORGE", sector: 2, x: 450, y: 150, color: "#636e72", produces: "iron", price: 15, shipyard: ["DREDGER"] },
         { name: "AETHER'S EDGE", sector: 10, x: 450, y: 250, color: "#f1c40f", produces: "none", shipyard: ["ZEPPELIN"] }
     ];
-
 
     function startGame(f) {
         let defaultName = "PILOT_" + Math.floor(Math.random() * 9999);
         stats.name = document.getElementById("usernameInput").value.toUpperCase() || defaultName;
         
-        // ==========================================
-        // THE SECRET EASTER EGG!
-        // ==========================================
+        // SECRET EASTER EGG!
         if (stats.name === "GHOST") {
-            console.log("Secret unlock found!");
-            stats.gold = 9999;           
-            stats.shipType = "ZEPPELIN"; 
+            stats.gold = 9999;
+            stats.shipType = "ZEPPELIN";
+            stats.cargoMax = SHIPS["ZEPPELIN"].cargo;
+            stats.speedMod = SHIPS["ZEPPELIN"].speed;
+            stats.weight = SHIPS["ZEPPELIN"].gravity;
         }
-        // ==========================================
 
         stats.faction = f;
         stats.sector = (f === 'PIRATE') ? -4 : 0;
@@ -201,7 +203,24 @@
 
             player.vx *= 0.96; player.vy *= 0.96;
             player.x += player.vx; player.y += player.vy;
-            stats.fuel -= 0.01;
+
+            // Solar Sailer 50% fuel efficiency bonus
+            let fuelDrain = (stats.shipType === "SAILER") ? 0.005 : 0.01;
+            stats.fuel -= fuelDrain;
+
+            // Sky Dredger passive Iron generator (Every 15s / 900 frames)
+            if (stats.shipType === "DREDGER") {
+                dredgerTimer++;
+                if (dredgerTimer >= 900) {
+                    dredgerTimer = 0;
+                    let currentCargoTotal = stats.iron + stats.silk + stats.crystals + stats.lightning;
+                    if (currentCargoTotal < stats.cargoMax) {
+                        stats.iron++;
+                        inventoryCosts.iron.push(0); // Free iron!
+                        updateHUD();
+                    }
+                }
+            }
 
             if (keys["KeyC"] && stats.shipType === "ZEPPELIN" && !player.boostActive) {
                 let dropped = false;
@@ -250,7 +269,7 @@
                         }
                     }
 
-                    if (Math.hypot(player.x - n.x, player.y - n.y) < 30) {
+                    if (Math.hypot(player.x - n.x, player.y - n.y) < 35) {
                         if (n.type === 'merchant') {
                             if (stats.faction === 'PIRATE' && keys["KeyR"]) {
                                 let loot = Math.floor(Math.random() * 25) + 25;
@@ -260,7 +279,13 @@
                                 updateHUD();
                             }
                         } else if (n.type === 'police' && stats.bounty > 10) {
-                            if (stats.gold >= stats.bounty) {
+                            // Ironclad Ramming ability!
+                            if (stats.shipType === "IRONCLAD") {
+                                npcs.splice(i, 1);
+                                stats.bounty = Math.max(0, stats.bounty - 50);
+                                player.vx = (player.x < n.x) ? -4 : 4;
+                                updateHUD();
+                            } else if (stats.gold >= stats.bounty) {
                                 stats.gold -= Math.floor(stats.bounty); 
                                 stats.bounty = 0; 
                                 npcs.splice(i, 1);
@@ -395,53 +420,43 @@
         } else if(sType === "INTERCEPTOR") {
             ctx.fillStyle = "#2c3e50"; ctx.beginPath(); ctx.moveTo(x+25, y); ctx.lineTo(x-15, y-10); ctx.lineTo(x-15, y+10); ctx.closePath(); ctx.fill();
             ctx.fillStyle = "#e67e22"; ctx.beginPath(); ctx.arc(x-18, y, 5, 0, Math.PI*2); ctx.fill();
-        } else if (sType === "ZEPPELIN") {
+        } else if(sType === "SAILER") {
+            // Solar Sailer - Glowing golden solar wings
+            ctx.fillStyle = "rgba(241, 196, 15, 0.75)";
+            ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - 20, y - 25); ctx.lineTo(x + 15, y - 10); ctx.closePath(); ctx.fill();
+            ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - 20, y + 25); ctx.lineTo(x + 15, y + 10); ctx.closePath(); ctx.fill();
+            ctx.fillStyle = "#ecf0f1"; ctx.beginPath(); ctx.ellipse(x, y, 22, 7, 0, 0, Math.PI*2); ctx.fill();
+        } else if(sType === "ZEPPELIN") {
             ctx.strokeStyle = "#7f8c8d"; ctx.lineWidth = 2;
             ctx.beginPath(); ctx.moveTo(x - 35, y - 5); ctx.lineTo(x - 35, y + 15); ctx.stroke(); 
             ctx.beginPath(); ctx.moveTo(x, y - 5); ctx.lineTo(x, y + 15); ctx.stroke(); 
             ctx.beginPath(); ctx.moveTo(x + 35, y - 5); ctx.lineTo(x + 35, y + 15); ctx.stroke(); 
             ctx.beginPath(); ctx.moveTo(x - 35, y + 10); ctx.lineTo(x + 35, y + 10); ctx.stroke(); 
-
-            ctx.fillStyle = "#bdc3c7"; 
-            ctx.beginPath(); ctx.ellipse(x, y - 15, 60, 18, 0, 0, Math.PI * 2); ctx.fill();
-
+            ctx.fillStyle = "#bdc3c7"; ctx.beginPath(); ctx.ellipse(x, y - 15, 60, 18, 0, 0, Math.PI * 2); ctx.fill();
             ctx.fillStyle = "#2c3e50"; ctx.fillRect(x - 45, y + 5, 20, 12);
-            if (Date.now() % 200 < 100) {
-                ctx.fillStyle = "#e74c3c"; ctx.fillRect(x - 52, y + 8, 7, 6);
-            }
-
+            if (Date.now() % 200 < 100) { ctx.fillStyle = "#e74c3c"; ctx.fillRect(x - 52, y + 8, 7, 6); }
             ctx.fillStyle = "#8e44ad"; ctx.fillRect(x - 15, y + 8, 30, 8);
-            ctx.fillStyle = "#2c3e50"; 
-            ctx.fillRect(x - 10, y + 14, 6, 2); 
-            ctx.fillRect(x, y + 14, 6, 2);
-
+            ctx.fillStyle = "#2c3e50"; ctx.fillRect(x - 10, y + 14, 6, 2); ctx.fillRect(x, y + 14, 6, 2);
             ctx.fillStyle = "#f1c40f"; ctx.fillRect(x + 25, y + 5, 18, 10);
             ctx.fillStyle = "#87ceeb"; ctx.fillRect(x + 35, y + 7, 6, 4); 
-        } else if (sType === "PHANTOM") {
-            // Sleek, glowing stealth diamond
-            ctx.fillStyle = "#0984e3"; 
-            ctx.beginPath(); ctx.moveTo(x + 25, y); ctx.lineTo(x - 15, y - 12); ctx.lineTo(x - 10, y); ctx.lineTo(x - 15, y + 12); ctx.closePath(); ctx.fill();
-            
-            ctx.fillStyle = "#74b9ff"; // Core
-            ctx.beginPath(); ctx.moveTo(x + 15, y); ctx.lineTo(x - 5, y - 4); ctx.lineTo(x - 5, y + 4); ctx.closePath(); ctx.fill();
-            
-            // Pulsing engine glow
-            if (Date.now() % 200 < 100) {
-                ctx.fillStyle = "#00cec9"; ctx.beginPath(); ctx.arc(x - 15, y, 4, 0, Math.PI*2); ctx.fill();
-            }
-        } else if (sType === "LEVIATHAN") {
-            // Massive mechanical whale
-            ctx.fillStyle = "#2d3436"; // Iron body
-            ctx.beginPath(); ctx.ellipse(x, y, 50, 25, 0, 0, Math.PI*2); ctx.fill();
-            
-            ctx.fillStyle = "#b58331"; // Brass armor plates
-            ctx.fillRect(x - 30, y - 5, 60, 10);
-            
-            // Tail fin
-            ctx.fillStyle = "#636e72";
-            ctx.beginPath(); ctx.moveTo(x - 45, y); ctx.lineTo(x - 65, y - 15); ctx.lineTo(x - 65, y + 15); ctx.closePath(); ctx.fill();
-            
-            // Glowing yellow cockpit eyes
+        } else if(sType === "DREDGER") {
+            // Sky Dredger - Industrial mining barge with gear scoops
+            ctx.fillStyle = "#7f8c8d"; ctx.fillRect(x - 30, y - 12, 50, 24);
+            ctx.fillStyle = "#e67e22"; ctx.fillRect(x - 10, y - 16, 20, 32);
+            ctx.fillStyle = "#2c3e50"; ctx.beginPath(); ctx.arc(x + 15, y, 8, 0, Math.PI*2); ctx.fill();
+        } else if(sType === "PHANTOM") {
+            ctx.fillStyle = "#0984e3"; ctx.beginPath(); ctx.moveTo(x + 25, y); ctx.lineTo(x - 15, y - 12); ctx.lineTo(x - 10, y); ctx.lineTo(x - 15, y + 12); ctx.closePath(); ctx.fill();
+            ctx.fillStyle = "#74b9ff"; ctx.beginPath(); ctx.moveTo(x + 15, y); ctx.lineTo(x - 5, y - 4); ctx.lineTo(x - 5, y + 4); ctx.closePath(); ctx.fill();
+            if (Date.now() % 200 < 100) { ctx.fillStyle = "#00cec9"; ctx.beginPath(); ctx.arc(x - 15, y, 4, 0, Math.PI*2); ctx.fill(); }
+        } else if(sType === "IRONCLAD") {
+            // Ironclad - Heavy spiked warship
+            ctx.fillStyle = "#2c3e50"; ctx.fillRect(x - 35, y - 10, 60, 20);
+            ctx.fillStyle = "#e74c3c"; ctx.beginPath(); ctx.moveTo(x + 25, y - 10); ctx.lineTo(x + 40, y); ctx.lineTo(x + 25, y + 10); ctx.closePath(); ctx.fill();
+            ctx.fillStyle = "#7f8c8d"; ctx.fillRect(x - 20, y - 15, 30, 5); ctx.fillRect(x - 20, y + 10, 30, 5);
+        } else if(sType === "LEVIATHAN") {
+            ctx.fillStyle = "#2d3436"; ctx.beginPath(); ctx.ellipse(x, y, 50, 25, 0, 0, Math.PI*2); ctx.fill();
+            ctx.fillStyle = "#b58331"; ctx.fillRect(x - 30, y - 5, 60, 10);
+            ctx.fillStyle = "#636e72"; ctx.beginPath(); ctx.moveTo(x - 45, y); ctx.lineTo(x - 65, y - 15); ctx.lineTo(x - 65, y + 15); ctx.closePath(); ctx.fill();
             ctx.fillStyle = "#fdcb6e"; ctx.beginPath(); ctx.arc(x + 35, y - 5, 3, 0, Math.PI*2); ctx.fill();
         }
 
